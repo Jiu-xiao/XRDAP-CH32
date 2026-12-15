@@ -21,7 +21,8 @@ target_compile_options(xrdap_tests PRIVATE -Wall -Wextra)
 
 # tests/fake stands in for the WCH headers, LibXR's GPIO driver and XRDAP-Core's vendor
 # extension.
-add_executable(xrdap_app_tests app_test.cpp "${XRDAP_ROOT}/app/sampler_tick.cpp")
+add_executable(xrdap_app_tests app_test.cpp "${XRDAP_ROOT}/app/sampler_tick.cpp"
+               "${XRDAP_ROOT}/common/async_tick.cpp")
 target_include_directories(xrdap_app_tests PRIVATE fake "${XRDAP_ROOT}/common"
                            "${XRDAP_ROOT}/app" "${XRDAP_ROOT}/chips/ch32v30x")
 target_compile_options(xrdap_app_tests PRIVATE -Wall -Wextra)

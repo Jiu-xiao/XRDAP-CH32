@@ -22,11 +22,14 @@ namespace XrDap
 
 inline constexpr auto kDapInEndpoint = LibXR::USB::Endpoint::EPNumber::EP2;
 inline constexpr auto kDapOutEndpoint = LibXR::USB::Endpoint::EPNumber::EP1;
+inline constexpr auto kCdcDataOutEndpoint = LibXR::USB::Endpoint::EPNumber::EP3;
+inline constexpr auto kCdcDataInEndpoint = LibXR::USB::Endpoint::EPNumber::EP4;
+inline constexpr auto kCdcCommEndpoint = LibXR::USB::Endpoint::EPNumber::EP5;
 
 using UsbStrings =
     std::initializer_list<const LibXR::USB::DescriptorStrings::LanguagePack*>;
 using UsbConfigs =
-    std::initializer_list<const std::initializer_list<LibXR::USB::ConfigDescriptorItem*>>;
+    std::initializer_list<const std::initializer_list<LibXR::USB::DeviceClass*>>;
 
 namespace ChipUsbDetail
 {
@@ -36,6 +39,9 @@ struct ProbeMemory
   alignas(64) uint8_t ep0[64];
   alignas(64) uint8_t ep1_out[2 * kDapPacketSize];
   alignas(64) uint8_t ep2_in[2 * kDapPacketSize];
+  alignas(64) uint8_t ep3_out[128];
+  alignas(64) uint8_t ep4_in[128];
+  alignas(64) uint8_t ep5_in[128];
 };
 
 struct BootMemory
@@ -52,8 +58,18 @@ class ProbeUsb : private ChipUsbDetail::ProbeMemory<kDapPacketSize>,
  public:
   ProbeUsb(uint16_t vid, uint16_t pid, uint16_t bcd, UsbStrings strings,
            UsbConfigs configs, LibXR::ConstRawData uid)
-      : LibXR::CH32USBOtgFS({{this->ep0}, {this->ep1_out}, {nullptr, 0}},
-                            {{this->ep0}, {nullptr, 0}, {this->ep2_in}},
+      : LibXR::CH32USBOtgFS({{this->ep0},
+                             {this->ep1_out},
+                             {nullptr, 0},
+                             {this->ep3_out},
+                             {nullptr, 0},
+                             {nullptr, 0}},
+                            {{this->ep0},
+                             {nullptr, 0},
+                             {this->ep2_in},
+                             {nullptr, 0},
+                             {this->ep4_in},
+                             {this->ep5_in}},
                             LibXR::USB::DeviceDescriptor::PacketSize0::SIZE_64, vid, pid,
                             bcd, strings, configs, uid)
   {

@@ -27,6 +27,7 @@
 #include <cstring>
 
 #include XRDAP_BOARD_HEADER
+#include "async_tick.hpp"
 #include "boot_slots.hpp"
 #include "ch32_flash.hpp"
 #include "ch32_gpio.hpp"
@@ -413,6 +414,7 @@ extern "C" void bootloader_main()
   static constexpr auto kStrings = LibXR::USB::DescriptorStrings::MakeLanguagePack(
       LibXR::USB::DescriptorStrings::Language::EN_US, XrDap::kVendorName,
       XRDAP_BL_PRODUCT " " XRDAP_FIRMWARE_VERSION, XrDap::kSerialPrefix);
+  XrDap::AsyncTick::Start();
   static XrDap::BootUsb usb(kUsbVid, kUsbPid, XRDAP_VERSION_BCD, {&kStrings},
                             {{&dfu, &peer_dfu}}, {XrDap::ChipUid(), XrDap::kChipUidSize});
   usb.Init(false);

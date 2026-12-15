@@ -10,7 +10,7 @@ set(XRDAP_BOOT_KEY_PIN 10)
 if(NOT DEFINED XRDAP_APP_SYSCLK_HZ)
   set(XRDAP_APP_SYSCLK_HZ 216000000)
 endif()
-set(XRDAP_C_HEAP_SIZE 0x4000)
+set(XRDAP_C_HEAP_SIZE 0x4800)
 # Sources of the parts that board.cpp puts together with the common probe.
 set(XRDAP_BOARD_SOURCES boards/wdap/sx1281_radio.cpp app/settings_store.cpp
     boards/wdap/status_lights.cpp boards/wdap/ws2812.cpp)

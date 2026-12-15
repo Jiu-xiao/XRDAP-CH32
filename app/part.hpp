@@ -9,6 +9,8 @@
 
 #include <cstdint>
 
+#include "xrdap/control/control.hpp"
+
 namespace XrDap
 {
 
@@ -27,6 +29,10 @@ class Part
   {
     return false;
   }
+
+  /// @brief 补充通用诊断快照（0x40 kOpDiag）/ Contribute fields to the generic
+  ///        diagnostics snapshot (0x40 kOpDiag).
+  virtual void FillDiag(Control::DiagInfo&) const {}
 
  protected:
   ~Part() = default;

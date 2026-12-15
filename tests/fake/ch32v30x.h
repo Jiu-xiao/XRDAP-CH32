@@ -35,6 +35,14 @@ struct TIM_TypeDef
   uint16_t ATRLR;
 };
 
+struct SysTick_Type
+{
+  uint32_t CTLR;
+  uint32_t SR;
+  uint64_t CNT;
+  uint64_t CMP;
+};
+
 struct GPIO_TypeDef;
 
 #define GPIOA_BASE 0x40010800U
@@ -52,6 +60,7 @@ struct GPIO_TypeDef;
 #define TIM_IT_Update 0x0001U
 #define TIM_PSCReloadMode_Immediate 0x0001U
 #define TIM7_IRQn 56
+#define SysTick_IRQn 12
 
 namespace Fake
 {
@@ -59,6 +68,9 @@ inline uint32_t apb2_clocks = 0U;
 inline std::map<const GPIO_TypeDef*, uint16_t> output;
 inline TIM_TypeDef tim7;
 inline bool tim7_update_pending = false;
+inline SysTick_Type systick{};
+inline uint8_t systick_priority = 0U;
+inline bool systick_irq_enabled = false;
 
 inline uint32_t PortClock(const GPIO_TypeDef* port)
 {
@@ -74,13 +86,35 @@ inline void Reset()
 }  // namespace Fake
 
 #define TIM7 (&Fake::tim7)
+#define SysTick (&Fake::systick)
 
 inline uint32_t SystemCoreClock = 8000000U;
 
 inline void RCC_APB1PeriphClockCmd(uint32_t, FunctionalState) {}
 inline void TIM_Cmd(TIM_TypeDef*, FunctionalState) {}
 inline void TIM_ITConfig(TIM_TypeDef*, uint16_t, FunctionalState) {}
-inline void NVIC_EnableIRQ(int) {}
+inline void NVIC_EnableIRQ(int irqn)
+{
+  if (irqn == SysTick_IRQn)
+  {
+    Fake::systick_irq_enabled = true;
+  }
+}
+inline void NVIC_DisableIRQ(int irqn)
+{
+  if (irqn == SysTick_IRQn)
+  {
+    Fake::systick_irq_enabled = false;
+  }
+}
+inline void NVIC_ClearPendingIRQ(int) {}
+inline void NVIC_SetPriority(int irqn, uint8_t prio)
+{
+  if (irqn == SysTick_IRQn)
+  {
+    Fake::systick_priority = prio;
+  }
+}
 
 inline ITStatus TIM_GetITStatus(TIM_TypeDef*, uint16_t)
 {

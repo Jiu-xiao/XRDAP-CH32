@@ -62,7 +62,8 @@ foreach(_slot a b)
     set(_base ${XRDAP_BL_SLOT_B_BASE})
   endif()
   set(_target bootloader-${_slot}.elf)
-  add_executable(${_target} main.c bootloader.cpp "${XRDAP_ROOT}/common/sysclk.c")
+  add_executable(${_target} main.c bootloader.cpp "${XRDAP_ROOT}/common/sysclk.c"
+                 "${XRDAP_ROOT}/common/async_tick.cpp")
   target_compile_definitions(${_target} PRIVATE XRDAP_SYSCLK_HZ=96000000 XRDAP_BL_SLOT=${_index}
                              XRDAP_FIRMWARE_VERSION="${XRDAP_FIRMWARE_VERSION}"
                              XRDAP_VERSION_BCD=${XRDAP_VERSION_BCD} ${XRDAP_BOOT_KEY_DEFINES}

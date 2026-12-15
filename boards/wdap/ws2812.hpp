@@ -13,6 +13,7 @@
 // T0H 220..380 ns，T1H 580 ns..1 µs，T0L 580 ns..1 µs，T1L >= 580 ns，
 // 位周期 >= 1.25 µs）。一帧经 DMA 发出；帧间线保持低电平，即复位。
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -44,7 +45,8 @@ class Ws2812
   void PutByte(uint8_t value, size_t& bit);
 
   LibXR::SPI& spi_;
-  LibXR::SPI::OperationRW op_;
+  LibXR::SPI::Callback tx_cb_;
+  std::atomic<uint32_t> busy_{0U};
   uint8_t bits_per_bit_ = kMaxSpiBits;
   uint8_t t0h_ = 0;
   uint8_t t1h_ = 0;

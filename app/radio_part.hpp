@@ -27,16 +27,34 @@ template <typename RadioT>
 class RadioPart final : public Part
 {
  public:
-  using Link = Radio::RadioLink<RadioT, Probe>;
+  static constexpr uint16_t kRawAirCap = RadioT::MAX_PAYLOAD_SIZE;
+  static constexpr uint16_t kUartChunkCap =
+      (kRawAirCap > (Radio::kHeader + Radio::kUartDataHeader))
+          ? ((kRawAirCap - Radio::kHeader - Radio::kUartDataHeader) < Radio::kUartMaxChunk
+                 ? static_cast<uint16_t>(kRawAirCap - Radio::kHeader -
+                                         Radio::kUartDataHeader)
+                 : Radio::kUartMaxChunk)
+          : 1U;
+  using Link = Radio::RadioLink<RadioT, Probe, 1, kUartChunkCap>;
 
   /// @param radio 收发器（xrdap/radio/transceiver.hpp）/ The transceiver
   ///        (xrdap/radio/transceiver.hpp).
   RadioPart(RadioT& radio, Probe& probe)
-      : store_(probe.SafeMode()),
+      : radio_(radio),
+        store_(probe.SafeMode()),
         link_(radio, probe, store_, ChipUid()),
         key_(Board::kBootKey.Port(), Board::kBootKey.Mask(),
              LibXR::GPIO::Direction::INPUT, LibXR::GPIO::Pull::UP)
   {
+    link_.SetUartPort(&probe.Uart());
+    probe.Uart().AttachRadio({
+        &RadioPart::UartUseRemoteHook,
+        &RadioPart::RemoteActiveHook,
+        &RadioPart::UartConfigPendingHook,
+        &RadioPart::SetUartActiveHook,
+        &RadioPart::RequestUartConfigHook,
+        this,
+    });
     link_.Begin(store_.Current(), probe.SafeMode());
   }
 
@@ -52,6 +70,27 @@ class RadioPart final : public Part
     return link_.HandleControl(req, len, resp, cap, out);
   }
 
+  void FillDiag(Control::DiagInfo& info) const override
+  {
+    if (link_.Running())
+    {
+      info.flags |= Control::kDiagFlagRadioRunning;
+    }
+    if (link_.UartUseRemote())
+    {
+      info.flags |= Control::kDiagFlagUartRemote;
+    }
+    info.radio_tx = radio_.TxPackets();
+    info.radio_rx = radio_.RxPackets();
+    info.radio_err = radio_.RxErrors() + radio_.TxErrors();
+    const Radio::UartChannelStats& uart = link_.UartStats();
+    info.uart_tx_bytes += uart.tx_bytes;
+    info.uart_rx_bytes += uart.rx_bytes;
+    info.uart_tx_drop += uart.tx_drop;
+    info.uart_rx_drop += uart.rx_drop;
+    info.uart_retries += uart.tx_retries;
+  }
+
   /// 一个调试会话正在经无线运行（本机转发，或对方在用本机）/ A debug session runs over
   /// the radio (this probe forwards, or the peer drives it).
   bool Wireless() const
@@ -63,6 +102,27 @@ class RadioPart final : public Part
 
  private:
   static constexpr uint32_t kPairHoldMs = 3'000;
+
+  static bool UartUseRemoteHook(void* ctx)
+  {
+    return static_cast<RadioPart*>(ctx)->link_.UartUseRemote();
+  }
+  static bool RemoteActiveHook(void* ctx)
+  {
+    return static_cast<RadioPart*>(ctx)->link_.RemoteUartActive();
+  }
+  static bool UartConfigPendingHook(void* ctx)
+  {
+    return static_cast<RadioPart*>(ctx)->link_.UartChannel().ConfigPending();
+  }
+  static void SetUartActiveHook(void* ctx, bool active)
+  {
+    static_cast<RadioPart*>(ctx)->link_.SetUartActive(active);
+  }
+  static bool RequestUartConfigHook(void* ctx, const Control::UartConfig& cfg)
+  {
+    return static_cast<RadioPart*>(ctx)->link_.RequestUartConfig(cfg);
+  }
 
   void PollKey()
   {
@@ -83,6 +143,7 @@ class RadioPart final : public Part
     key_down_ = down;
   }
 
+  RadioT& radio_;
   SettingsStore store_;
   Link link_;
   LibXR::CH32GPIO key_;

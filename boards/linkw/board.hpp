@@ -17,6 +17,7 @@
 
 #include "board_pin.hpp"
 #include "ch32_gpio.hpp"
+#include "ch32_uart_def.hpp"
 #include "xrdap_chip.h"
 
 namespace XrDap::Board
@@ -45,22 +46,31 @@ inline constexpr std::optional<BoardLed> kLed = BoardLed{{kPortC, 9}, false};
 /// lit when low: on while a session runs over the radio, blinking while pairing.
 inline constexpr BoardPin kRadioLed{kPortC, 7};
 
-/// 目标 SWD，同一个引脚双向，推挽 / Target SWD, one bidirectional pin, push-pull.
+/// 目标 SWD/JTAG：SWCLK/TCK = PA5，SWDIO/TMS = PA11，TDI = PA7，TDO = PA6 /
+/// Target SWD/JTAG: SWCLK/TCK = PA5, SWDIO/TMS = PA11, TDI = PA7, TDO = PA6.
 inline constexpr BoardPin kSwclk{kPortA, 5};
 inline constexpr BoardPin kSwdio{kPortA, 11};
 /// 目标复位，低电平有效 / Target reset, active low.
 inline constexpr BoardPin kNreset{kPortC, 8};
+inline constexpr BoardPin kTdi{kPortA, 7};
+inline constexpr BoardPin kTdo{kPortA, 6};
+
+/// 目标串口：USART2（默认无重映射），JP1-3 UART2_TX = PA2，JP1-1 UART2_RX = PA3 /
+/// Target UART: USART2 (no remap), JP1-3 UART2_TX = PA2, JP1-1 UART2_RX = PA3.
+inline constexpr ch32_uart_id_t kTargetUartId = CH32_USART2;
+inline constexpr BoardPin kUartTx{kPortA, 2};
+inline constexpr BoardPin kUartRx{kPortA, 3};
 
 /// 目标电源开关（CH217A，EN# 低电平打开）：JP1 的 3V3 和 5V / Target power switches
 /// (CH217A, EN# on when low): the 3V3 and 5V of JP1.
 inline constexpr BoardPin kPowerEnable3v3{kPortA, 0};
 inline constexpr BoardPin kPowerEnable5v{kPortA, 1};
 
-/// SWD 位翻转时序（LibXR SwdGpioTiming 的 b、a、c，周期数 x10）/ SWD bit-bang timing (b,
-/// a, c of LibXR SwdGpioTiming, cycles x10).
-inline constexpr uint32_t kSwdStepX10 = 63;
-inline constexpr uint32_t kSwdInterceptX10 = 200;
-inline constexpr uint32_t kSwdFastX10 = 144;
+/// SWD 位翻转时序（LibXR SwdGpioTiming 的 b、a、c，CPU 周期）/ SWD bit-bang timing
+/// (b, a, c of LibXR SwdGpioTiming, CPU cycles).
+inline constexpr float kSwdStepCycles = 6.3f;
+inline constexpr float kSwdInterceptCycles = 20.0f;
+inline constexpr float kSwdFastCycles = 14.4f;
 
 /// @brief 应用占用目标引脚之前调用 / Called before the application takes the target
 ///        pins.

@@ -8,7 +8,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/cmake/xrdap.cmake")
 
 project(xrdap_ch32 VERSION ${XRDAP_VERSION} LANGUAGES C CXX ASM)
 message(STATUS "XR-DAP firmware version ${XRDAP_FIRMWARE_VERSION}")
-xrdap_setup_flags(O2)
+xrdap_setup_flags(Os)
 xrdap_setup_libraries()
 
 xrdap_add_chip_library()
@@ -22,9 +22,11 @@ target_compile_definitions(xr PUBLIC ${XRDAP_COMMON_DEFINES})
 
 # The common probe (app/probe.hpp) and the board's composition (boards/<board>/board.cpp) with
 # the parts it lists in XRDAP_BOARD_SOURCES.
-add_executable(xrdap.elf app/main.c app/probe.cpp app/boot_guard.cpp app/sampler_tick.cpp
-                         app/boot_slot_info.cpp common/sysclk.c
+add_executable(xrdap.elf app/main.c app/probe.cpp app/swd_port.cpp app/boot_guard.cpp
+                         app/sampler_tick.cpp app/boot_slot_info.cpp app/target_uart.cpp
+                         common/async_tick.cpp common/sysclk.c
                          boards/${XRDAP_BOARD}/board.cpp ${XRDAP_BOARD_SOURCES})
+set_source_files_properties(app/swd_port.cpp PROPERTIES COMPILE_OPTIONS "-O2")
 target_compile_definitions(xrdap.elf PRIVATE XRDAP_SYSCLK_HZ=${XRDAP_APP_SYSCLK_HZ}
                            XRDAP_DAP_PACKET_COUNT=${XRDAP_DAP_PACKET_COUNT}
                            XRDAP_RING_BYTES=${XRDAP_RING_BYTES}

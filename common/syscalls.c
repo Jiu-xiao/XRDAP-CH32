@@ -7,27 +7,38 @@
 extern char _heap_start;  // Heap region start from linker script.
 extern char _heap_end;    // Heap region end from linker script.
 
+static char* g_heap_curr = NULL;
+
 caddr_t _sbrk(int incr)
 {
-  static char* heap_curr = NULL;
   char* prev_heap_curr;
   char* heap_limit = &_heap_end;
 
-  if (heap_curr == NULL)
+  if (g_heap_curr == NULL)
   {
-    heap_curr = &_heap_start;
+    g_heap_curr = &_heap_start;
   }
 
-  prev_heap_curr = heap_curr;
+  prev_heap_curr = g_heap_curr;
 
-  if (incr > 0 && (heap_curr + incr) > heap_limit)
+  if (incr > 0 && (g_heap_curr + incr) > heap_limit)
   {
     errno = ENOMEM;
     return (caddr_t)-1;
   }
 
-  heap_curr += incr;
+  g_heap_curr += incr;
   return (caddr_t)prev_heap_curr;
+}
+
+uint32_t XrDapFreeHeapBytes(void)
+{
+  const char* curr = g_heap_curr != NULL ? g_heap_curr : &_heap_start;
+  if (curr >= &_heap_end)
+  {
+    return 0U;
+  }
+  return (uint32_t)(&_heap_end - curr);
 }
 
 int _close(int fd)

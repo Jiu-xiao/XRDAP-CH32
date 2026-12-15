@@ -40,7 +40,7 @@ set(XRDAP_BL_PRODUCT "XR-DAP-V305 DFU")
 # 2-1-1). Smaller pools than the CH32V307 boards: 2 DAP packets, a 2 KB sampling ring.
 set(XRDAP_RAM_SIZE 0x8000)
 set(XRDAP_MAIN_STACK_SIZE 3072)
-set(XRDAP_C_HEAP_SIZE 0x2000)
+set(XRDAP_C_HEAP_SIZE 0x2C00)
 set(XRDAP_DAP_PACKET_COUNT 2)
 set(XRDAP_RING_BYTES 2048)
 # Sources of the parts that board.cpp puts together with the common probe.

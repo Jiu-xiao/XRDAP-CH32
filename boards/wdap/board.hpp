@@ -11,6 +11,7 @@
 // BOOT0（出厂 ISP）共用开关，所以 bootloader 键用 KEY2。除 WS2812 灯链外只有电源灯。
 
 #include "board_pin.hpp"
+#include "ch32_uart_def.hpp"
 
 namespace XrDap::Board
 {
@@ -46,6 +47,16 @@ inline constexpr BoardPin kSwclk{kPortB, 3};
 inline constexpr BoardPin kSwdio{kPortB, 5};
 /// P2-5 RST_O / P2-5 RST_O.
 inline constexpr BoardPin kNreset{kPortC, 1};
+/// P2-6 TDI_O / P2-6 TDI_O.
+inline constexpr BoardPin kTdi{kPortC, 2};
+/// P2-11 TDO_O / P2-11 TDO_O.
+inline constexpr BoardPin kTdo{kPortC, 3};
+
+/// 目标串口：USART2（默认无重映射），P2-9 TXD_O = PA2，P2-10 RXD_O = PA3 /
+/// Target UART: USART2 (no remap), P2-9 TXD_O = PA2, P2-10 RXD_O = PA3.
+inline constexpr ch32_uart_id_t kTargetUartId = CH32_USART2;
+inline constexpr BoardPin kUartTx{kPortA, 2};
+inline constexpr BoardPin kUartRx{kPortA, 3};
 
 /// VG2392S240X0M2 (SX1281) on SPI1 / VG2392S240X0M2（SX1281）接 SPI1.
 inline constexpr BoardPin kRadioSck{kPortA, 5};
@@ -59,13 +70,13 @@ inline constexpr BoardPin kRadioDio1{kPortB, 1};
 inline constexpr BoardPin kRadioTxEn{kPortB, 11};
 inline constexpr BoardPin kRadioRxEn{kPortB, 12};
 
-/// SWD 位翻转时序（LibXR SwdGpioTiming 的 b、a、c，周期数 x10）：由 216 MHz 下测得的半
-/// 周期换算，无延时路径约 14 MHz / SWD bit-bang timing (b, a, c of LibXR SwdGpioTiming,
-/// cycles x10), from the half period measured at 216 MHz; the undelayed path runs at
-/// about 14 MHz.
-inline constexpr uint32_t kSwdStepX10 = 63;
-inline constexpr uint32_t kSwdInterceptX10 = 259;
-inline constexpr uint32_t kSwdFastX10 = 154;
+/// SWD 位翻转时序（LibXR SwdGpioTiming 的 b、a、c，CPU 周期）：由 216 MHz 下测得的半周期
+/// 换算，无延时路径约 14 MHz / SWD bit-bang timing (b, a, c of LibXR SwdGpioTiming, CPU
+/// cycles), from the half period measured at 216 MHz; the undelayed path runs at about
+/// 14 MHz.
+inline constexpr float kSwdStepCycles = 6.3f;
+inline constexpr float kSwdInterceptCycles = 25.9f;
+inline constexpr float kSwdFastCycles = 15.4f;
 
 /// 应用占用目标引脚之前调用；本板无事可做 / Called before the application takes the
 /// target pins; nothing to do on this board.

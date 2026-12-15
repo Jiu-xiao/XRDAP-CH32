@@ -21,6 +21,7 @@
 
 #include "board_pin.hpp"
 #include "ch32_gpio.hpp"
+#include "ch32_uart_def.hpp"
 #include "xrdap_chip.h"
 
 namespace XrDap::Board
@@ -47,13 +48,21 @@ inline constexpr BoardPin kBootKey{kPortC, 7};
 /// to PA8; the bootloader blinks it).
 inline constexpr std::optional<BoardLed> kLed = BoardLed{{kPortC, 9}, false};
 
-/// 目标 SWD：SWCLK = PB13（板上连 PA14），SWDIO = PA9（与 PA13 合封），同一个引脚双向，
-/// 推挽 / Target SWD: SWCLK = PB13 (wired to PA14), SWDIO = PA9 (bonded to PA13), one
-/// bidirectional pin, push-pull.
+/// 目标 SWD/JTAG：SWCLK/TCK = PB13（板上连 PA14），SWDIO/TMS = PA9（与 PA13 合封），
+/// TDI = PB15，TDO = PB14 / Target SWD/JTAG: SWCLK/TCK = PB13 (wired to PA14),
+/// SWDIO/TMS = PA9 (bonded to PA13), TDI = PB15, TDO = PB14.
 inline constexpr BoardPin kSwclk{kPortB, 13};
 inline constexpr BoardPin kSwdio{kPortA, 9};
 /// 目标复位，低电平有效 / Target reset, active low.
 inline constexpr BoardPin kNreset{kPortC, 8};
+inline constexpr BoardPin kTdi{kPortB, 15};
+inline constexpr BoardPin kTdo{kPortB, 14};
+
+/// 目标串口：USART3（默认无重映射），JP1-3 UART3_TX = PB10，JP1-1 UART3_RX = PB11 /
+/// Target UART: USART3 (no remap), JP1-3 UART3_TX = PB10, JP1-1 UART3_RX = PB11.
+inline constexpr ch32_uart_id_t kTargetUartId = CH32_USART3;
+inline constexpr BoardPin kUartTx{kPortB, 10};
+inline constexpr BoardPin kUartRx{kPortB, 11};
 
 /// 上电后保持低电平的两个控制脚（早期应用和原 WCH-LinkE 电路：SY6288D 目标
 /// 供电开关，低电平打开）/ Two control pins held low after start-up (the earlier
@@ -61,17 +70,12 @@ inline constexpr BoardPin kNreset{kPortC, 8};
 inline constexpr BoardPin kPowerEnable3v3{kPortA, 5};
 inline constexpr BoardPin kPowerEnable5v{kPortB, 12};
 
-/// SWD 位翻转时序（LibXR SwdGpioTiming 的 b、a、c，周期数 x10），在本板 216 MHz 下用
-/// SysTick 周期计数扫描延时次数 N 标定：拟合出的 a、b 与 wdap 相同；不加延时路径的读、写
-/// 和 SWJ 序列每个 SWCLK 用的周期数不同，c 取最快的写路径，不加延时路径只在不比请求快时
-/// 才用 / SWD bit-bang timing (b, a, c of LibXR SwdGpioTiming, cycles x10), calibrated on
-/// this board at 216 MHz with a SysTick cycle sweep over the delay count N: the fit gives
-/// the a and b of wdap. On the undelayed path writes, reads and SWJ sequences take
-/// different cycle counts per SWCLK; c is the fastest, the write path, so the undelayed
-/// path is used only where it is not faster than requested.
-inline constexpr uint32_t kSwdStepX10 = 63;
-inline constexpr uint32_t kSwdInterceptX10 = 259;
-inline constexpr uint32_t kSwdFastX10 = 114;
+/// SWD 位翻转时序（LibXR SwdGpioTiming 的 b、a、c，CPU 周期），在本板 216 MHz 下用
+/// SysTick 周期计数扫描延时次数 N 标定 / SWD bit-bang timing (b, a, c of LibXR
+/// SwdGpioTiming, CPU cycles), calibrated on this board at 216 MHz.
+inline constexpr float kSwdStepCycles = 6.3f;
+inline constexpr float kSwdInterceptCycles = 25.9f;
+inline constexpr float kSwdFastCycles = 11.4f;
 
 /// @brief 应用占用目标引脚之前调用 / Called before the application takes the target
 ///        pins.

@@ -7,13 +7,16 @@
 
 #include <cstdio>
 
+#include "async_tick.hpp"
 #include "board_pin.hpp"
 #include "ch32_gpio.hpp"
 #include "ch32v30x.h"
+#include "driver_async_condition.hpp"
 #include "sampler_tick.hpp"
 #include "target_reset.hpp"
 
 extern "C" void TIM7_IRQHandler(void);
+extern "C" void SysTick_Handler(void);
 
 namespace
 {
@@ -80,6 +83,62 @@ void TestSamplerTickLongPeriod()
   TIM7_IRQHandler();  // nothing pending
   CHECK(vendor.ticks == 2U);
 }
+
+// AsyncTick registers DriverAsyncCondition's tick source, leaves SysTick free-running
+// (no auto-reload / count-down), advances the 64-bit compare register per 1 ms, and
+// bounds catch-up ticks after a long stall.
+void TestAsyncTickSysTickCompare()
+{
+  LibXR::DriverAsyncCondition::Reset();
+  Fake::systick = {};
+  Fake::systick.CTLR = (1U << 0) | (1U << 2);  // STE | STCLK (as set by main.c)
+  Fake::systick.CNT = 123456ULL;
+  Fake::systick_irq_enabled = false;
+  Fake::systick_priority = 0U;
+  SystemCoreClock = 216000000U;
+
+  AsyncTick::Start();
+  CHECK(LibXR::DriverAsyncCondition::registered == 1U);
+  CHECK(Fake::systick_irq_enabled);
+  CHECK(Fake::systick_priority == 0xF0U);
+  CHECK(Fake::systick.CTLR == ((1U << 0) | (1U << 1) | (1U << 2)));
+  CHECK(Fake::systick.CMP == 123456ULL + 216000ULL);
+
+  // Spurious entry with SR == 0 does nothing.
+  Fake::systick.SR = 0U;
+  SysTick_Handler();
+  CHECK(LibXR::DriverAsyncCondition::tick_calls == 0U);
+
+  // Single 1 ms match.
+  Fake::systick.CNT = 123456ULL + 216000ULL;
+  Fake::systick.SR = 1U;
+  SysTick_Handler();
+  CHECK(Fake::systick.SR == 0U);
+  CHECK(Fake::systick.CMP == 123456ULL + 432000ULL);
+  CHECK(LibXR::DriverAsyncCondition::tick_calls == 1U);
+  CHECK(LibXR::DriverAsyncCondition::tick_ms_sum == 1U);
+
+  // Overdue by 3.5 ms -> delivers 4 ticks of 1 ms each.
+  Fake::systick.CNT = 123456ULL + 432000ULL + 3ULL * 216000ULL + 108000ULL;
+  Fake::systick.SR = 1U;
+  SysTick_Handler();
+  CHECK(Fake::systick.SR == 0U);
+  CHECK(Fake::systick.CMP == 123456ULL + 432000ULL + 4ULL * 216000ULL);
+  CHECK(LibXR::DriverAsyncCondition::tick_calls == 5U);
+  CHECK(LibXR::DriverAsyncCondition::tick_ms_sum == 5U);
+
+  // Huge stall (e.g. debugger halt for 1 s) caps catch-up at 16 ticks and fast-forwards
+  // CMP to CNT + 1 ms without software division.
+  const uint64_t stall_cnt = Fake::systick.CNT + 216000000ULL;
+  Fake::systick.CNT = stall_cnt;
+  Fake::systick.SR = 1U;
+  SysTick_Handler();
+  CHECK(Fake::systick.SR == 0U);
+  CHECK(Fake::systick.CMP == stall_cnt + 216000ULL);
+  CHECK(LibXR::DriverAsyncCondition::tick_calls == 21U);
+  SysTick_Handler();
+  CHECK(LibXR::DriverAsyncCondition::tick_calls == 21U);
+}
 }  // namespace
 
 int main()
@@ -87,6 +146,7 @@ int main()
   TestTargetResetStaysHigh();
   TestSamplerTickCountsMicroseconds();
   TestSamplerTickLongPeriod();
+  TestAsyncTickSysTickCompare();
   std::printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

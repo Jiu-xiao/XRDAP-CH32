@@ -25,7 +25,11 @@ uint8_t SpiBits(uint32_t ns, uint32_t hz, bool round_up)
 
 }  // namespace
 
-Ws2812::Ws2812(LibXR::SPI& spi) : spi_(spi)
+Ws2812::Ws2812(LibXR::SPI& spi)
+    : spi_(spi),
+      tx_cb_(LibXR::SPI::Callback::Create(
+          [](bool, Ws2812* self, LibXR::ErrorCode)
+          { self->busy_.store(0U, std::memory_order_release); }, this))
 {
   LibXR::SPI::Configuration config;
   config.clock_polarity = LibXR::SPI::ClockPolarity::LOW;
@@ -58,6 +62,10 @@ void Ws2812::PutByte(uint8_t value, size_t& bit)
 
 LibXR::ErrorCode Ws2812::Show(const Light::Rgb* leds, uint8_t count)
 {
+  if (busy_.exchange(1U, std::memory_order_acq_rel) != 0U)
+  {
+    return LibXR::ErrorCode::BUSY;
+  }
   if (count > kMaxLeds)
   {
     count = kMaxLeds;
@@ -72,7 +80,13 @@ LibXR::ErrorCode Ws2812::Show(const Light::Rgb* leds, uint8_t count)
     PutByte(leds[i].b, bit);
   }
   const size_t bytes = (bit + 7U) / 8U + 1U;  // 末尾一个低电平字节 / one low byte after
-  return spi_.Write(LibXR::ConstRawData(frame_, bytes), op_);
+  const LibXR::ErrorCode ec =
+      spi_.Write(LibXR::ConstRawData(frame_, bytes), tx_cb_, false);
+  if (ec != LibXR::ErrorCode::OK)
+  {
+    busy_.store(0U, std::memory_order_release);
+  }
+  return ec;
 }
 
 }  // namespace XrDap

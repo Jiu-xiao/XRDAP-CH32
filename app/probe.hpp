@@ -31,18 +31,26 @@
 #include "ch32_timebase.hpp"
 #include "chip_uid.hpp"
 #include "chip_usb.hpp"
-#include "daplink_v2_profile_swd.hpp"
+#include "daplink_v2_profile_jtag.hpp"
+#include "debug/jtag_general_gpio.hpp"
 #include "debug/swd_general_gpio.hpp"
 #include "dfu/dfu_runtime.hpp"
 #include "fast_gpio.hpp"
 #include "part.hpp"
 #include "sampler_tick.hpp"
+#include "target_uart.hpp"
 #include "xrdap/activity/dap_activity.hpp"
 #include "xrdap/control/usb_control.hpp"
 #include "xrdap/probe/probe_identity.hpp"
 #include "xrdap/session/executor.hpp"
 #include "xrdap/vendor/dap_vendor.hpp"
 #include "xrdap/vendor/reset_counting_usb.hpp"
+
+namespace LibXR::Debug
+{
+extern template class SwdGeneralGPIO<XrDap::FastGpioFor<XrDap::Board::kSwclk>,
+                                     XrDap::FastGpioFor<XrDap::Board::kSwdio>>;
+}  // namespace LibXR::Debug
 
 namespace XrDap
 {
@@ -55,9 +63,13 @@ class Probe
 
   using Swclk = FastGpioFor<Board::kSwclk>;
   using Swdio = FastGpioFor<Board::kSwdio>;
+  using Tdi = FastGpioFor<Board::kTdi>;
+  using Tdo = FastGpioFor<Board::kTdo>;
   using Swd = LibXR::Debug::SwdGeneralGPIO<Swclk, Swdio>;
-  using Dap =
+  using Jtag = LibXR::Debug::JtagGeneralGPIO<Swclk, Swdio, Tdi, Tdo>;
+  using DapBase =
       LibXR::USB::DapLinkV2Class<Swd, kDapPacketSize, kDapPacketCount, kDapPacketSize>;
+  using Dap = Control::UsbControlClass<DapBase, 96>;
   using Exec = Executor<Dap>;
 
   /// @brief 启动看门狗、板子、时间基和 USB / Start the watchdog, the board, the timebase
@@ -77,29 +89,30 @@ class Probe
   // defined in probe.cpp, so the DAP command processing is compiled once.
   void SetForwarder(Exec::Forwarder forwarder, void* ctx);
   void ExecuteHere(Transport t, const uint8_t* req, uint16_t len, uint8_t* resp,
-                   uint16_t cap, uint16_t& out);
+                   uint16_t cap, uint16_t& out, uint32_t* link_token = nullptr);
   void ControlHere(const uint8_t* req, uint16_t len, uint8_t* resp, uint16_t cap,
                    uint16_t& out);
-  void LinkLost(Transport t);
+  void LinkLost(Transport t, uint32_t token);
   const DapActivity& Activity() const { return activity_; }
+  TargetUart& Uart() { return uart_; }
   /// USB 已配置（电脑在用）/ USB is configured (the PC uses the probe).
   bool UsbConfigured() const { return dap_.IsInited(); }
   bool SafeMode() const { return guard_.SafeMode(); }
 
  private:
-  // DFU runtime 接口，同时数 USB 总线复位（libxr 把它报给每个类）：从 USB 开始的采样在总
-  // 线复位时停止。
-  // The DFU runtime interface, also counting USB bus resets (libxr reports them to every
-  // class): sampling started from USB stops when the bus resets.
+  // DFU runtime 接口，同时数 USB 端点解绑（总线复位/断开）：从 USB 开始的采样在总线复位
+  // 时停止。
+  // The DFU runtime interface, also counting USB endpoint unbinds (bus
+  // resets/disconnects): sampling started from USB stops when the bus resets.
   class DfuRuntime : public ResetCountingUsb<LibXR::USB::DfuRuntimeClass>
   {
    public:
     DfuRuntime();
   };
 
-  // 构造顺序里的两步：板子初始化（引脚、电源开关），时间基之后的 LibXR 平台初始化。
+  // 构造顺序里的两步：板子初始化（引脚、电源开关），时间基之后的 LibXR 平台与节拍初始化。
   // Two steps in the construction order: the board's own set-up (pins, power switches),
-  // and LibXR's platform set-up after the timebase.
+  // and LibXR's platform and async tick set-up after the timebase.
   struct BoardInit
   {
     BoardInit();
@@ -109,6 +122,7 @@ class Probe
     PlatformInit();
   };
 
+  static void WakeThunk(void* ctx, bool in_isr);
   static uint16_t HandleControl(void* ctx, const uint8_t* req, uint16_t len,
                                 uint8_t* resp, uint16_t cap);
 
@@ -118,15 +132,18 @@ class Probe
   PlatformInit platform_;
   Swclk swclk_;
   Swdio swdio_;
+  Tdi tdi_;
+  Tdo tdo_;
   Swd swd_;
+  Jtag jtag_;
   LibXR::CH32GPIO nreset_;
   Dap dap_;
+  TargetUart uart_;
   DfuRuntime dfu_;
   DapVendor vendor_;
   DapActivity activity_;
   Exec exec_;
   SamplerTick tick_;
-  Control::UsbControl<Dap> usb_control_;
   ProbeUsb<kDapPacketSize> usb_;
   // 由芯片 UID 得出的序列号，DAP_Info 报告它 / The serial made from the chip UID,
   // reported by DAP_Info.

@@ -21,9 +21,9 @@ set(XRDAP_BL_PRODUCT "XR-DAP-V208 DFU")
 # 32 KB of SRAM is there with every setting of the user option word (CH32V208DS0 p.4,
 # table 2-1).
 set(XRDAP_RAM_SIZE 0x8000)
-set(XRDAP_MAIN_STACK_SIZE 3072)
-set(XRDAP_C_HEAP_SIZE 0x3000)
+set(XRDAP_MAIN_STACK_SIZE 2560)
+set(XRDAP_C_HEAP_SIZE 0x2800)
 set(XRDAP_DAP_PACKET_COUNT 2)
-set(XRDAP_RING_BYTES 2048)
+set(XRDAP_RING_BYTES 1024)
 # Sources of the parts that board.cpp puts together with the common probe.
 set(XRDAP_BOARD_SOURCES app/status_led.cpp app/settings_store.cpp)

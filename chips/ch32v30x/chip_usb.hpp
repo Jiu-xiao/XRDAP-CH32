@@ -19,11 +19,14 @@ namespace XrDap
 
 inline constexpr auto kDapInEndpoint = LibXR::USB::Endpoint::EPNumber::EP1;
 inline constexpr auto kDapOutEndpoint = LibXR::USB::Endpoint::EPNumber::EP1;
+inline constexpr auto kCdcDataInEndpoint = LibXR::USB::Endpoint::EPNumber::EP2;
+inline constexpr auto kCdcDataOutEndpoint = LibXR::USB::Endpoint::EPNumber::EP2;
+inline constexpr auto kCdcCommEndpoint = LibXR::USB::Endpoint::EPNumber::EP3;
 
 using UsbStrings =
     std::initializer_list<const LibXR::USB::DescriptorStrings::LanguagePack*>;
 using UsbConfigs =
-    std::initializer_list<const std::initializer_list<LibXR::USB::ConfigDescriptorItem*>>;
+    std::initializer_list<const std::initializer_list<LibXR::USB::DeviceClass*>>;
 
 namespace ChipUsbDetail
 {
@@ -33,6 +36,9 @@ struct ProbeMemory
   alignas(64) uint8_t ep0[64];
   alignas(64) uint8_t ep1_in[2 * kDapPacketSize];
   alignas(64) uint8_t ep1_out[2 * kDapPacketSize];
+  alignas(64) uint8_t ep2_in[2 * 512];
+  alignas(64) uint8_t ep2_out[2 * 512];
+  alignas(64) uint8_t ep3_in[64];
 };
 
 struct BootMemory
@@ -49,7 +55,8 @@ class ProbeUsb : private ChipUsbDetail::ProbeMemory<kDapPacketSize>,
  public:
   ProbeUsb(uint16_t vid, uint16_t pid, uint16_t bcd, UsbStrings strings,
            UsbConfigs configs, LibXR::ConstRawData uid)
-      : LibXR::CH32USBOtgHS({{this->ep0}, {this->ep1_out}}, {{this->ep0}, {this->ep1_in}},
+      : LibXR::CH32USBOtgHS({{this->ep0}, {this->ep1_out}, {this->ep2_out}, {nullptr, 0}},
+                            {{this->ep0}, {this->ep1_in}, {this->ep2_in}, {this->ep3_in}},
                             vid, pid, bcd, strings, configs, uid)
   {
   }
