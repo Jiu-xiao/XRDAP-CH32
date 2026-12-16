@@ -296,9 +296,9 @@ class V208Radio
   static constexpr uint32_t kStartTx = 0x00800000U;
   static constexpr uint32_t kPhy2M = 0U;
   static constexpr uint32_t kPhy1M = 0x1000U;
-  // 发射功率 0 dBm，同 WCH 库的 LL_TX_POWEER_0_DBM。 / Transmit power 0 dBm, as WCH's
-  // LL_TX_POWEER_0_DBM.
-  static constexpr uint32_t kTxPowerCode = 0x09U;
+  // 发射功率 +7 dBm，同 WCH 库的 LL_TX_POWEER_7_DBM。 / Transmit power +7 dBm, as WCH's
+  // LL_TX_POWEER_7_DBM.
+  static constexpr uint32_t kTxPowerCode = 0x3FU;
   static constexpr uint8_t kMaxPayload1M = 127U;
   static constexpr uint32_t kTurnaroundUs = 150U;
   static constexpr uint32_t kTxTimeoutUs = 5'000U;

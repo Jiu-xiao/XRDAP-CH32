@@ -147,8 +147,8 @@ void TestStartWrites(V208Radio& radio)
 {
   radio.Start(Params(Rate::kHigh));
   ClearStatus();
-  // 0 dBm。 / 0 dBm.
-  CHECK(((Bb(kBbCtrlTx) >> 25) & 0x3FU) == 0x09U);
+  // +7 dBm。 / +7 dBm.
+  CHECK(((Bb(kBbCtrlTx) >> 25) & 0x3FU) == 0x3FU);
   // 不写这个字段时，2432 MHz 上发出的包收不到。 / Without this field, packets sent on
   // 2432 MHz are not received.
   CHECK((Rf(0x3C) >> 29) == 2U);
