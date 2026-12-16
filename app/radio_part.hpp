@@ -113,7 +113,8 @@ class RadioPart final : public Part
   }
   static bool UartConfigPendingHook(void* ctx)
   {
-    return static_cast<RadioPart*>(ctx)->link_.UartChannel().ConfigPending();
+    auto* self = static_cast<RadioPart*>(ctx);
+    return self->link_.UartUseRemote() && self->link_.UartChannel().ConfigPending();
   }
   static void SetUartActiveHook(void* ctx, bool active)
   {
